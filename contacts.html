@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- ════════════════════════════════════════════════════════════════════════
-     contacts.html — v1.2 — 26/11/2026, 19 h 20 (Lionel : « il faut qu'ils sélectionnent leur nom » — plus de nom tapé à la main, le conseiller se choisit dans la liste de son site) · v1.1 (classement : l'équipe de référence à battre et le champagne ; va avec ContactsGuichet.gs v1.2) · v1.0 — APPORT DE CONTACTS PAR LES CONSEILLERS CLIENTS DU GROUPE (BLOC v152)
+     contacts.html — v1.3 — 04/12/2026 (Lionel : lien « Voir nos annonces » vers le site, et champ « Véhicule qui l'intéresse chez nous » quand le client veut acheter ; va avec ContactsGuichet.gs v1.5) · v1.2 — 26/11/2026, 19 h 20 (Lionel : « il faut qu'ils sélectionnent leur nom » — plus de nom tapé à la main, le conseiller se choisit dans la liste de son site) · v1.1 (classement : l'équipe de référence à battre et le champagne ; va avec ContactsGuichet.gs v1.2) · v1.0 — APPORT DE CONTACTS PAR LES CONSEILLERS CLIENTS DU GROUPE (BLOC v152)
      Page hébergée hors de Google (à côté de depot.html), ouverte par UN SEUL lien pour tout le groupe : …/contacts.html?k=LA_CLE
      Le conseiller choisit son site puis son nom UNE fois (gardé sur le téléphone), puis envoie un contact : nom, téléphone,
        ce que veut le client (vendre, acheter, les deux), véhicule, budget, photos prises ou choisies, note.
@@ -78,6 +78,7 @@
   .rang.moi b{text-decoration:underline}
   .pts{font-variant-numeric:tabular-nums;font-weight:800}
   .aide{border:1px dashed #7a7a76;border-radius:12px;padding:11px 13px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:flex-start}
+  .annonces{display:block;text-align:center;font-size:14.5px;font-weight:700;border:1px solid #111;border-radius:10px;padding:10px 12px;color:#111;text-decoration:none;background:#fff;margin:0 0 12px}
   .aide button{flex:none;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--gris);padding:0 4px}
   [hidden]{display:none!important}
 </style>
@@ -92,6 +93,7 @@
 <script>
 (function(){
   var API = 'https://script.google.com/macros/s/AKfycbyeIwOT4OpxHlDQOk5pST-z2XUMD81zhfngqwX3ONxx-6Y26KSRZUvdDc_hzuZFN3pl/exec';        // ⚠ adresse …/exec du projet HURELLE CONTACTS
+  var ANNONCES = 'https://www.hurelle-automobiles.com/occasion';   // adresse par défaut ; remplacée par PARAMETRES → CONTACTS_ANNONCES_URL si elle est remplie
   var MAX_COTE = 1600, QUALITE = 0.8, MAX_PHOTOS = 8;
   var OCCASIONS = ['Passage atelier', 'Révision', 'Carrosserie / sinistre', 'Contrôle technique', 'Dépannage', 'Pneus', 'Autre'];
   var VEUT = { VENDRE:'Vendre son véhicule', ACHETER:'Acheter un véhicule', LES_DEUX:'Vendre et acheter' };
@@ -108,7 +110,8 @@
       .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   }
   function page(html){ el('page').innerHTML = html; }
-  function vide(){ return { veut:'', nom:'', tel:'', mail:'', immat:'', km:'', budget:'', ajout:'', occasion:'', note:'', accord:true, u:'' }; }
+  function annonces(){ var u = (S.cfg && /^https:\/\//.test(S.cfg.annonces || '')) ? S.cfg.annonces : ANNONCES; return '<a class="annonces" href="' + E(u) + '" target="_blank" rel="noopener">🚗 Voir nos annonces d\'occasion</a>'; }
+  function vide(){ return { veut:'', nom:'', tel:'', mail:'', immat:'', km:'', budget:'', ajout:'', interet:'', occasion:'', note:'', accord:true, u:'' }; }
   function hasard(n){ var a = 'abcdefghijkmnopqrstuvwxyz23456789', s = ''; for (var i = 0; i < n; i++) s += a.charAt(Math.floor(Math.random() * a.length)); return s; }
 
   // ── 0) La clé du lien ──
@@ -164,7 +167,7 @@
   function champ(id, lib, type, extra){ return '<div><label class="t" for="f_' + id + '">' + lib + '</label><input type="' + (type || 'text') + '" id="f_' + id + '" value="' + E(S.f[id]) + '" oninput="ctcSaisie(\'' + id + '\',this.value)" ' + (extra || '') + '></div>'; }
   function ecranNouveau(){
     var f = S.f, vend = f.veut === 'VENDRE' || f.veut === 'LES_DEUX', achete = f.veut === 'ACHETER' || f.veut === 'LES_DEUX', enc = !!S.envoi;
-    var h = aideRaccourci() + (S.merci ? '<div class="merci">' + E(S.merci) + '</div>' : '');
+    var h = aideRaccourci() + (S.merci ? '<div class="merci">' + E(S.merci) + '</div>' : '') + annonces();
     h += '<div class="carte"><h1>Nouveau contact</h1><label class="t">Que veut le client ?</label><div class="choix">';
     Object.keys(VEUT).forEach(function(k){ h += '<button aria-pressed="' + (f.veut === k) + '" onclick="ctcVeut(\'' + k + '\')">' + VEUT[k] + '</button>'; });
     h += '</div>' + champ('nom', 'Nom du client', 'text', 'maxlength="80" autocomplete="off" autocapitalize="characters"')
@@ -172,6 +175,7 @@
     if (vend) h += '<div class="deux">' + champ('immat', 'Immatriculation de son véhicule', 'text', 'maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="AB-123-CD"') + champ('km', 'Kilométrage', 'text', 'maxlength="9" inputmode="numeric" autocomplete="off"') + '</div>';
     if (achete) h += '<div class="deux">' + (f.veut === 'ACHETER' ? champ('budget', 'Budget pour l\'achat (€)', 'text', 'maxlength="9" inputmode="numeric" autocomplete="off"')
                                                                 : champ('ajout', 'Montant qu\'il peut rajouter en plus de la reprise (€)', 'text', 'maxlength="9" inputmode="numeric" autocomplete="off"') + champ('budget', 'ou budget total pour l\'achat (€)', 'text', 'maxlength="9" inputmode="numeric" autocomplete="off"')) + '</div>';
+    if (achete) h += champ('interet', 'Véhicule qui l\'intéresse chez nous (s\'il en a repéré un)', 'text', 'maxlength="80" autocomplete="off" placeholder="Immatriculation, n° d\'annonce ou modèle"');
     h += '<label class="t" for="f_occasion">À quelle occasion ?</label><select id="f_occasion" onchange="ctcSaisie(\'occasion\',this.value)"><option value="">—</option>' + OCCASIONS.map(function(o){ return '<option' + (f.occasion === o ? ' selected' : '') + '>' + E(o) + '</option>'; }).join('') + '</select>';
     h += '<label class="t">Photos' + (vend ? ' du véhicule' : '') + ' (facultatif, ' + MAX_PHOTOS + ' au plus)</label><div class="choix">'
       + '<label class="fichier">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" onchange="ctcPhotos(this)"' + (enc ? ' disabled' : '') + '></label>'
@@ -186,7 +190,7 @@
   function vignettes(){ return S.photos.map(function(p, i){ return '<div><img src="data:image/jpeg;base64,' + p + '" alt="Photo ' + (i + 1) + '">' + (S.envoi ? '' : '<button aria-label="Retirer la photo ' + (i + 1) + '" onclick="ctcRetirer(' + i + ')">×</button>') + '</div>'; }).join(''); }
   window.ctcSaisie = function(k, v){ S.f[k] = v; S.merci = ''; var b = {}; for (var x in S.f) b[x] = S.f[x]; ecrire('ctc_brouillon', b); };
   window.ctcVeut = function(k){ if (S.envoi) return; garder(); S.f.veut = k; ctcSaisie('veut', k); ecranNouveau(); };
-  function garder(){ ['nom', 'tel', 'mail', 'immat', 'km', 'budget', 'ajout', 'note'].forEach(function(k){ var e = el('f_' + k); if (e) S.f[k] = e.value; }); }
+  function garder(){ ['nom', 'tel', 'mail', 'immat', 'km', 'budget', 'ajout', 'interet', 'note'].forEach(function(k){ var e = el('f_' + k); if (e) S.f[k] = e.value; }); }
   window.ctcRetirer = function(i){ S.photos.splice(i, 1); el('vignettes').innerHTML = vignettes(); };
   function reduire(f){
     return new Promise(function(ok, ko){
@@ -225,7 +229,7 @@
     else if (!f.accord) pb = 'Le client doit être d\'accord pour être rappelé par Hurelle Automobiles.';
     if (pb){ S.pb = pb; ecranNouveau(); var p = el('pb'); if (p && p.scrollIntoView) p.scrollIntoView({ block:'center' }); return; }
     S.pb = ''; S.envoi = 'Envoi du contact…'; ecranNouveau();
-    var d = { u:f.u, site:S.moi.site, qui:S.moi.qui, veut:f.veut, nom:f.nom, tel:f.tel, mail:String(f.mail || '').trim(), immat:f.immat, km:f.km, budget:f.budget, ajout:f.ajout, occasion:f.occasion, note:f.note, accord:true };
+    var d = { u:f.u, site:S.moi.site, qui:S.moi.qui, veut:f.veut, nom:f.nom, tel:f.tel, mail:String(f.mail || '').trim(), immat:f.immat, km:f.km, budget:f.budget, ajout:f.ajout, interet:(f.veut === 'ACHETER' || f.veut === 'LES_DEUX') ? f.interet : '', occasion:f.occasion, note:f.note, accord:true };
     var photos = S.photos.slice(), perdues = 0, ref = null;
     function etape(t){ S.envoi = t; var b = el('envoyer'); if (b) b.textContent = t; }
     srv('envoyer', [S.cle, d]).then(function(r){
@@ -326,7 +330,7 @@
   if (S.cfg && S.cfg.sites) accepter();                                     // affichage immédiat avec la liste gardée, puis relecture
   srv('config', [S.cle]).then(function(r){
     if (!r || !r.ok){ if (r && r.code === 'CLE'){ ecrire('ctc_k', null); ecrire('ctc_cfg', null); sansCle(r.message); } else if (!S.cfg) sansCle((r && r.message) || PANNE); return; }
-    var avant = !!S.cfg; S.cfg = { sites:r.sites, pts:r.pts, fin:r.fin }; ecrire('ctc_cfg', S.cfg);
+    var avant = !!S.cfg; S.cfg = { sites:r.sites, pts:r.pts, fin:r.fin, annonces:r.annonces || '' }; ecrire('ctc_cfg', S.cfg);
     var connu = S.moi && S.cfg.sites.some(function(x){ return x.s === S.moi.site && x.c.indexOf(S.moi.qui) >= 0; });
     if (!avant || (S.moi && !connu && !S.envoi) || (!S.moi && !S.envoi && el('tete').hidden && !document.querySelector('#page h2'))) accepter();
   }, function(){ if (!S.cfg) sansCle(PANNE); });
@@ -334,4 +338,4 @@
 </script>
 </body>
 </html>
-<!-- ══════ FIN contacts.html v1.2 ══════ -->
+<!-- ══════ FIN contacts.html v1.3 ══════ -->
