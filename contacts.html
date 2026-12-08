@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- ════════════════════════════════════════════════════════════════════════
-     contacts.html — v1.3 — 04/12/2026 (Lionel : lien « Voir nos annonces » vers le site, et champ « Véhicule qui l'intéresse chez nous » quand le client veut acheter ; va avec ContactsGuichet.gs v1.5) · v1.2 — 26/11/2026, 19 h 20 (Lionel : « il faut qu'ils sélectionnent leur nom » — plus de nom tapé à la main, le conseiller se choisit dans la liste de son site) · v1.1 (classement : l'équipe de référence à battre et le champagne ; va avec ContactsGuichet.gs v1.2) · v1.0 — APPORT DE CONTACTS PAR LES CONSEILLERS CLIENTS DU GROUPE (BLOC v152)
+     contacts.html — v1.4 — 08/12/2026 (Lionel : « les conseillers ne voient pas les notes » : dans « Mes contacts », chaque contact montre maintenant la note saisie à l'envoi et les notes des vendeurs, pour tous les conseillers du site ; va avec ContactsGuichet.gs v1.8) · v1.3 — 04/12/2026 (Lionel : lien « Voir nos annonces » vers le site, et champ « Véhicule qui l'intéresse chez nous » quand le client veut acheter ; va avec ContactsGuichet.gs v1.5) · v1.2 — 26/11/2026, 19 h 20 (Lionel : « il faut qu'ils sélectionnent leur nom » — plus de nom tapé à la main, le conseiller se choisit dans la liste de son site) · v1.1 (classement : l'équipe de référence à battre et le champagne ; va avec ContactsGuichet.gs v1.2) · v1.0 — APPORT DE CONTACTS PAR LES CONSEILLERS CLIENTS DU GROUPE (BLOC v152)
      Page hébergée hors de Google (à côté de depot.html), ouverte par UN SEUL lien pour tout le groupe : …/contacts.html?k=LA_CLE
      Le conseiller choisit son site puis son nom UNE fois (gardé sur le téléphone), puis envoie un contact : nom, téléphone,
        ce que veut le client (vendre, acheter, les deux), véhicule, budget, photos prises ou choisies, note.
@@ -71,6 +71,7 @@
   .etat{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid #111;background:#fff;color:#111;white-space:nowrap}
   .etat.plein{background:#111;color:#fff} .etat.gris{border-color:var(--trait);background:var(--doux);color:var(--gris)}
   .suiveur{margin-top:6px;font-size:14px} .suiveur b{user-select:all}
+  .notes{margin-top:8px;border-left:3px solid #111;padding:2px 0 2px 10px;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere} .notes div+div{margin-top:5px} .notes i{font-style:normal;color:var(--gris);font-size:12.5px}
   .rang{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;align-items:center;padding:9px 0;border-top:1px solid var(--doux)}
   .rang:first-of-type{border-top:0}
   .rang .barre{grid-column:2 / 4;height:6px;border-radius:3px;background:var(--doux);overflow:hidden}
@@ -241,7 +242,7 @@
       return suite.then(function(){ etape('Dernière étape…'); return srv('terminer', [S.cle, r.id, r.jeton]).then(null, function(){ return { ok:true, attente:true }; }); });
     }).then(function(){
       // PATCH LOCAL IMMÉDIAT : le contact apparaît tout de suite dans « Mes contacts », avant la relecture du serveur
-      var L = { id:ref.id, ts:Date.now(), le:new Date().toLocaleDateString('fr-FR'), veut:f.veut, client:clientCourt(f.nom), immat:String(f.immat || '').toUpperCase(), par:S.moi.qui, moi:true, etat:'NOUVEAU', pts:(S.cfg.pts || {}).c || 1, suiveur:null, relances:0, relancable:false };
+      var L = { id:ref.id, ts:Date.now(), le:new Date().toLocaleDateString('fr-FR'), veut:f.veut, client:clientCourt(f.nom), immat:String(f.immat || '').toUpperCase(), par:S.moi.qui, moi:true, etat:'NOUVEAU', pts:(S.cfg.pts || {}).c || 1, note:String(f.note || '').slice(0, 300), notes:[], suiveur:null, relances:0, relancable:false };
       if (S.suivi && S.suivi.contacts){ if (!S.suivi.contacts.some(function(x){ return x.id === L.id; })) S.suivi.contacts.unshift(L); } else S.suivi = { contacts:[L], classement:[], moi:{ n:1, pts:L.pts } };
       S.merci = 'Contact envoyé à Hurelle Automobiles.' + (perdues ? ' ' + perdues + ' photo' + (perdues > 1 ? 's ne sont' : ' n\'est') + ' pas partie' + (perdues > 1 ? 's' : '') + ' : dites-le au vendeur.' : '');
       S.envoi = null; S.photos = []; S.f = vide(); S.f.u = hasard(16); ecrire('ctc_brouillon', null);
@@ -265,6 +266,12 @@
       if (c.motif) x += '<div class="petit">Motif : ' + E(c.motif) + '</div>';
       if (c.suiveur) x += '<div class="suiveur">Suivi par <b>' + E(c.suiveur.p) + '</b>' + (c.suiveur.t ? ' · <b>' + E(c.suiveur.t) + '</b>' : '') + '</div>';
       else if (c.etat === 'NOUVEAU') x += '<div class="petit">Aucun vendeur ne s\'est encore déclaré suiveur.</div>';
+      // v1.4 : la note saisie à l'envoi et les notes des vendeurs (les plus récentes d'abord)
+      var nv = c.notes || [];
+      if (c.note || nv.length){
+        x += '<div class="notes">' + nv.map(function(n){ return '<div><b>' + E(n.par) + '</b> <i>' + E(n.le) + '</i><br>' + E(n.t) + '</div>'; }).join('')
+          + (c.note ? '<div><b>' + (c.moi ? 'Votre note' : 'Note de ' + E(c.par)) + '</b> <i>à l\'envoi</i><br>' + E(c.note) + '</div>' : '') + '</div>';
+      }
       if (c.moi && (c.etat === 'NOUVEAU' || c.etat === 'PRIS')){
         var fait = S.relance[c.id];
         if (fait) x += '<div class="petit" style="margin-top:8px;font-weight:700;">' + E(fait) + '</div>';
@@ -338,4 +345,4 @@
 </script>
 </body>
 </html>
-<!-- ══════ FIN contacts.html v1.3 ══════ -->
+<!-- ══════ FIN contacts.html v1.4 ══════ -->
